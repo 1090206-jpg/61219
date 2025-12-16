@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>老闆模擬器：商業大亨 (基礎設施擴展)</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'primary': '#059669', /* 綠色 - 盈利 */
+                        'secondary': '#f97316', /* 橙色 - 行動 */
+                        'danger': '#dc2626', /* 紅色 - 警告/花費 */
+                        'info': '#3b82f6', /* 藍色 - 資訊/裁員 */
+                        'office': '#4f46e5', /* 紫色 - 辦公室 */
+                        'logistics': '#ca8a04', /* 琥珀色 - 物流 */
+                        'stock': '#4c1d95', /* 深紫色 - 股市 */
+                        'secretary': '#db2777', /* 粉色 - 秘書 */
+                        'town': '#06b6d4', /* 青色 - 城鎮/稅收 */
+                        'metropolis': '#1d4ed8', /* 藍色 - 大都市 */
+                        'road': '#78350f', /* 棕色 - 道路/基礎設施 */
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 自定義樣式來確保排版居中且美觀 */
+        body {
+            background-color: #f3f4f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .stat-card {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="app" class="bg-white p-6 md:p-10 rounded-xl shadow-2xl w-full max-w-lg border-t-8 border-primary transition-all duration-300 transform hover:shadow-primary/30">
+        <!-- 標題 -->
+        <h1 class="text-3xl font-bold text-center text-gray-800 mb-4">💼 老闆模擬器 (真實模式)</h1>
+        <p class="text-center text-sm text-gray-500 mb-6">目標：透過經營與投資，掌控城鎮並成為商業大亨！</p>
+        
+        <!-- 狀態顯示區塊 -->
+        <div class="grid grid-cols-2 gap-3 mb-6">
+            <!-- 金錢顯示 -->
+            <div class="stat-card bg-green-50 p-3 rounded-lg border border-green-200 text-center">
+                <p class="text-sm text-gray-500 font-medium">總資產 (Capital)</p>
+                <p id="money-display" class="text-3xl font-extrabold text-primary transition-all duration-500">$100</p>
+            </div>
+            <!-- 日期顯示 -->
+            <div class="stat-card bg-blue-50 p-3 rounded-lg border border-blue-200 text-center">
+                <p class="text-sm text-gray-500 font-medium">營運天數 (Day)</p>
+                <p id="day-display" class="text-3xl font-extrabold text-blue-600">第 1 天</p>
+            </div>
+        </div>
+
+        <!-- 詳細營運參數 -->
+        <div class="bg-gray-100 p-4 rounded-lg mb-6">
+            <h2 class="text-lg font-semibold text-gray-700 mb-3 border-b pb-2">📊 營運參數</h2>
+            <div class="space-y-1 text-sm">
+                <p>🏙️ 擁有城鎮: <span id="towns-owned" class="font-bold text-town">0 座</span></p>
+                <p>💰 每日稅收: <span id="daily-town-revenue" class="font-bold text-town">$0</span> (<span id="town-revenue-multiplier-display" class="font-bold text-road">x1.0 基礎</span>)</p> 
+                <p>🏗️ 道路等級: <span id="road-level" class="font-bold text-road">無基礎設施</span></p> 
+                <p>🧑‍⚖️ 秘書狀態: <span id="secretary-status" class="font-bold text-secretary">未聘請</span></p>
+                <p>🏢 辦公室等級: <span id="office-level" class="font-bold text-office">無辦公室</span></p>
+                <p>🧑‍💼 員工數量: <span id="employees-count" class="font-bold text-secondary">0 人</span> / <span id="max-employees" class="font-bold text-gray-500">3</span></p>
+                <p>💰 產品售價: <span id="selling-price" class="font-bold text-primary">$20 / 件</span></p>
+                <p>💸 單日薪資: <span id="cost-per-employee" class="font-bold text-danger">$10 / 人</span></p>
+                <p>📈 基礎產能: <span id="production-rate" class="font-bold text-primary">0 件 (<span id="base-prod-per-person">5</span> / 人)</span></p>
+                <p>🚚 物流成本: <span id="logistics-cost" class="font-bold text-logistics">$10 / 天 (Lvl <span id="logistics-level-display">0</span>)</span></p>
+            </div>
+
+            <!-- 股市資訊 -->
+            <div class="mt-4 pt-3 border-t border-gray-300">
+                <h3 class="font-semibold text-base text-stock mb-2">🏛️ 股市狀態</h3>
+                <div class="space-y-1 text-sm">
+                    <p>📉 股價: <span id="share-price-display" class="font-bold text-stock">$100.00 / 股</span></p>
+                    <p>📈 股票持倉: <span id="shares-held-display" class="font-bold text-stock">0 股 ($0)</span></p>
+                    <p>🎯 總回報: <span id="stock-return-display" class="font-bold text-gray-700">0.00%</span></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 商業決策按鈕 -->
+        <div class="flex flex-col space-y-3 mb-6">
+            <h2 class="text-lg font-semibold text-gray-700 mb-1">🛠️ 決策中心</h2>
+            
+            <!-- 競標城鎮 -->
+            <div class="space-y-2 p-3 bg-cyan-50 rounded-lg border border-cyan-200">
+                <p class="text-sm font-semibold text-town">城鎮與都市競標</p>
+                <button id="small-town-bid-button" data-cost="500" data-type="small" class="w-full flex items-center justify-center space-x-2 bg-town hover:bg-cyan-700 text-white font-semibold py-2 px-4 rounded-lg shadow-md transition duration-300 transform hover:scale-[1.02] disabled:opacity-50">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-building-2"><path d="M6 21V11c0-1.7 1.3-3 3-3h12a3 3 0 0 1 3 3v10"/><path d="M10 21V8h4"/><path d="M12 21V8h4"/><path d="M8 21v-8h4"/></svg>
+                    <span>競標小城鎮 (成本: $500, 成功率 60%)</span>
+                </button>
+                <button id="metropolis-bid-button" data-cost="2000" data-type="metropolis" class="w-full flex items-center justify-center space-x-2 bg-metropolis hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg shadow-md transition duration-300 transform hover:scale-[1.02] disabled:opacity-50">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-landmark"><line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="10"/><line x1="10" x2="10" y1="18" y2="10"/><line x1="14" x2="14" y1="18" y2="10"/><line x1="18" x2="18" y1="18" y2="10"/><path d="M4 10h16v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V10z"/><path d="M12 10V2L9 6l3 4 3-4z"/></svg>
+                    <span>競標大都市 (成本: $2000, 成功率 40%, 需中型辦公室)</span>
+                </button>
+            </div>
+            
+            <!-- 道路基礎設施投資 -->
+            <div class="space-y-2 p-3 bg-amber-50 rounded-lg border border-amber-200">
+                <p class="text-sm font-semibold text-road">🛣️ 道路基礎設施投資</p>
+                <button id="road-button" data-cost="1500" class="w-full flex items-center justify-center space-x-2 bg-road hover:bg-amber-800 text-white font-semibold py-2 px-4 rounded-lg shadow-md transition duration-300 transform hover:scale-[1.02] disabled:opacity-50">
+                    <!-- Lucide Icon: Road -->
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-road"><path d="M12 19V5"/><path d="M8 5v14"/><path d="M16 5v14"/><path d="M6 21H3"/><path d="M21 21h-3"/><path d="M6 3H3"/><path d="M21 3h-3"/></svg>
+                    <span>投資地方道路 (成本: $1500)</span>
+                </button>
+            </div>
+
+
+            <!-- 聘請秘書 -->
+            <button id="secretary-button" data-cost="400" class="flex items-center justify-center space-x-2 bg-secretary hover:bg-pink-700 text-white font-semibold py-3 px-4 rounded-lg shadow-md transition duration-300 transform hover:scale-[1.02] disabled:opacity-50">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-briefcase"><rect width="20" height="14" x="2" y="7" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+                <span>聘請私人秘書 (成本: $400)</span>
+            </button>
+            <!-- 雇用員工 -->
+            <button id="hire-button" data-cost="50" class="flex items-center justify-center space-x-2 bg-secondary hover:bg-orange-600 text-white font-semibold py-3 px-4 rounded-lg shadow-md transition duration-300 transform hover:scale-[1.02] disabled:opacity-50">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-user-plus"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/><path d="M20 8v6M23 11h-6"/></svg>
+                <span>雇用新員工 (成本: $50)</span>
+            </button>
+
+            <!-- 裁員 -->
+            <button id="fire-button" class="flex items-center justify-center space-x-2 bg-info hover:bg-blue-600 text-white font-semibold py-3 px-4 rounded-lg shadow-md transition duration-300 transform hover:scale-[1.02] disabled:opacity-50">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-user-minus"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="17" x2="23" y1="11" y2="11"/></svg>
+                <span>裁員 1 人 (減少薪資支出)</span>
+            </button>
+
+            <!-- 升級辦公室 (會隨等級動態更新文字) -->
+            <button id="office-button" data-cost="200" class="flex items-center justify-center space-x-2 bg-office hover:bg-violet-600 text-white font-semibold py-3 px-4 rounded-lg shadow-md transition duration-300 transform hover:scale-[1.02] disabled:opacity-50">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-building"><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M9 22v-4"/><path d="M15 22v-4"/><path d="M10 5h4"/><path d="M10 9h4"/><path d="M10 13h4"/></svg>
+                <span>購買小型辦公室 (成本: $200)</span>
+            </button>
+            
+            <!-- 投資物流網路 (包含火車購買) -->
+            <button id="logistics-button" class="flex items-center justify-center space-x-2 bg-logistics hover:bg-yellow-700 text-white font-semibold py-3 px-4 rounded-lg shadow-md transition duration-300 transform hover:scale-[1.02] disabled:opacity-50">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-truck"><path d="M10 17H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10M13 14h6M13 18h6M10 21V17M13 21V17M10 17h3"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>
+                <span>投資區域網路 (成本: $300)</span>
+            </button>
+
+            <!-- 升級價格 -->
+            <button id="upgrade-price-button" data-cost="75" class="flex items-center justify-center space-x-2 bg-indigo-500 hover:bg-indigo-600 text-white font-semibold py-3 px-4 rounded-lg shadow-md transition duration-300 transform hover:scale-[1.02] disabled:opacity-50">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trending-up"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+                <span>市場調查 (售價 +5, 成本: $75)</span>
+            </button>
+        </div>
+        
+        <!-- 股市投資按鈕 -->
+        <div class="flex flex-col space-y-3 mb-6 border-t pt-4 border-gray-300">
+            <h2 class="text-lg font-semibold text-stock mb-1">🏛️ 股市投資</h2>
+            <div class="grid grid-cols-2 gap-3">
+                <button id="invest-button" data-cost="100" class="flex items-center justify-center space-x-2 bg-stock hover:bg-purple-800 text-white font-semibold py-3 px-4 rounded-lg shadow-md transition duration-300 transform hover:scale-[1.02] disabled:opacity-50">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-banknote"><rect width="20" height="12" x="2" y="6" rx="3"/><circle cx="12" cy="12" r="2"/><path d="M6 10h.01"/><path d="M18 10h.01"/></svg>
+                    <span>投資 $100 (1 股)</span>
+                </button>
+                <button id="liquidate-button" class="flex items-center justify-center space-x-2 bg-red-500 hover:bg-red-600 text-white font-semibold py-3 px-4 rounded-lg shadow-md transition duration-300 transform hover:scale-[1.02] disabled:opacity-50">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trending-down"><polyline points="17 18 23 18 23 12"/><path d="m20 7-9 9-5-5-2 2"/></svg>
+                    <span>清算所有持股</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 執行每日營運按鈕 (核心) -->
+        <button id="run-day-button" class="w-full flex items-center justify-center space-x-2 bg-primary hover:bg-green-700 text-white font-bold text-xl py-4 px-4 rounded-lg shadow-xl transition duration-300 transform hover:scale-[1.01] active:scale-[0.99]">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-clock"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <span>執行每日營運 (銷售, 稅收, 發薪水 & 股市波動)</span>
+        </button>
+
+        <!-- 訊息區塊 -->
+        <p id="message-box" class="mt-6 text-center text-sm font-medium text-gray-700 h-10 overflow-hidden"></p>
+    </div>
+
+    <script>
+        // 核心 JavaScript 邏輯
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- 辦公室配置 ---
+            const OFFICE_CONFIG = {
+                0: { name: '無辦公室', cost: 0, maxEmployees: 3, productionBase: 5, label: '購買小型辦公室 (成本: $200)' },
+                1: { name: '小型辦公室', cost: 200, maxEmployees: 10, productionBase: 7, label: '升級至中型辦公室 (成本: $500)' },
+                2: { name: '中型辦公室', cost: 500, maxEmployees: 25, productionBase: 10, label: '建造企業大樓 (成本: $2000)' },
+                3: { name: '企業大樓', cost: 2000, maxEmployees: 100, productionBase: 15, label: '已達最高等級' } 
+            };
+            
+            // --- 物流配置 (新增火車作為終極物流) ---
+            const LOGISTICS_INVESTMENT_CONFIG = {
+                0: { name: '基礎物流', cost: 0, dailyCost: 10, label: '投資區域網路 (成本: $300)' },
+                1: { name: '區域網路', cost: 300, dailyCost: 5, label: '擴展全國網路 (成本: $500)' },
+                2: { name: '全國網路', cost: 500, dailyCost: 2, label: '購買貨運火車/鐵路 (成本: $5000)' }, // 購買火車
+                3: { name: '貨運火車/鐵路', cost: 5000, dailyCost: 0, label: '已達最高等級 (火車已投入營運)' } // 0 成本物流
+            };
+            
+            // --- 道路配置 ---
+            const ROAD_CONFIG = {
+                0: { name: '無基礎設施', cost: 0, revenueBoost: 1.0, logisticsReduction: 0, label: '投資地方道路 (成本: $1500)' },
+                1: { name: '地方道路', cost: 1500, revenueBoost: 1.25, logisticsReduction: 3, label: '建造主要高速公路 (成本: $5000)' }, 
+                2: { name: '主要高速公路', cost: 5000, revenueBoost: 1.5, logisticsReduction: 7, label: '已達最高等級' }
+            };
+            
+            // --- 股市常數 ---
+            const SHARE_UNIT_PRICE = 100; 
+            const INVESTMENT_AMOUNT = 100;
+            const MAX_FLUCTUATION = 0.05;
+
+            // --- 城鎮競標常數 ---
+            const SMALL_TOWN_BID_COST = 500;
+            const SMALL_TOWN_INCOME_PER_SUCCESS = 50;
+            const SMALL_TOWN_SUCCESS_PROFIT = 500;
+            const SMALL_TOWN_SUCCESS_CHANCE = 0.6; 
+
+            const METROPOLIS_BID_COST = 2000;
+            const METROPOLIS_INCOME_PER_SUCCESS = 200;
+            const METROPOLIS_SUCCESS_PROFIT = 1500;
+            const METROPOLIS_SUCCESS_CHANCE = 0.4; 
+            const METROPOLIS_OFFICE_LOCK = 2;
+
+            // --- 商業常數 ---
+            const BASE_SELLING_PRICE = 20; 
+            const PRICE_DECAY = 1;         
+            const WAGE_INCREASE_INTERVAL = 5;
+            const WAGE_INCREASE_AMOUNT = 1;
+
+            // --- 遊戲狀態 (State) ---
+            const gameState = {
+                money: 100,
+                day: 1,
+                employees: 0,
+                costPerEmployee: 10,
+                sellingPrice: BASE_SELLING_PRICE,
+                officeLevel: 0, 
+                productionBase: OFFICE_CONFIG[0].productionBase, 
+                maxEmployees: OFFICE_CONFIG[0].maxEmployees,
+                logisticsLevel: 0,
+                dailyLogisticsCost: LOGISTICS_INVESTMENT_CONFIG[0].dailyCost,
+                shares: 0,
+                sharePrice: SHARE_UNIT_PRICE,
+                hasSecretary: false,
+                secretaryCost: 400,
+                secretaryDailySalary: 20,
+                townsOwned: 0,
+                dailyTownRevenue: 0,
+                // 道路狀態
+                roadLevel: 0,
+                townRevenueMultiplier: ROAD_CONFIG[0].revenueBoost,
+                dailyRoadCostReduction: ROAD_CONFIG[0].logisticsReduction,
+            };
+
+            // --- DOM 元素 ---
+            const moneyDisplay = document.getElementById('money-display');
+            const dayDisplay = document.getElementById('day-display');
+            const employeesCount = document.getElementById('employees-count');
+            const maxEmployeesEl = document.getElementById('max-employees');
+            const officeLevelEl = document.getElementById('office-level');
+            const sellingPriceEl = document.getElementById('selling-price');
+            const costPerEmployeeEl = document.getElementById('cost-per-employee');
+            const productionRateEl = document.getElementById('production-rate');
+            const baseProdPerPersonEl = document.getElementById('base-prod-per-person');
+            const logisticsCostEl = document.getElementById('logistics-cost');
+            const logisticsLevelDisplayEl = document.getElementById('logistics-level-display');
+            
+            // 股市 DOM 元素
+            const sharePriceDisplay = document.getElementById('share-price-display');
+            const sharesHeldDisplay = document.getElementById('shares-held-display');
+            const stockReturnDisplay = document.getElementById('stock-return-display');
+            
+            // 秘書 DOM 元素
+            const secretaryStatusEl = document.getElementById('secretary-status');
+            const secretaryButton = document.getElementById('secretary-button');
+
+            // 城鎮 DOM 元素
+            const townsOwnedEl = document.getElementById('towns-owned');
+            const dailyTownRevenueEl = document.getElementById('daily-town-revenue');
+            const smallTownBidButton = document.getElementById('small-town-bid-button');
+            const metropolisBidButton = document.getElementById('metropolis-bid-button');
+            const townRevenueMultiplierDisplayEl = document.getElementById('town-revenue-multiplier-display');
+
+            // 道路 DOM 元素
+            const roadButton = document.getElementById('road-button');
+            const roadLevelEl = document.getElementById('road-level');
+
+            const hireButton = document.getElementById('hire-button');
+            const fireButton = document.getElementById('fire-button');
+            const officeButton = document.getElementById('office-button'); 
+            const logisticsButton = document.getElementById('logistics-button'); 
+            const upgradePriceButton = document.getElementById('upgrade-price-button');
+            const runDayButton = document.getElementById('run-day-button');
+            const investButton = document.getElementById('invest-button');
+            const liquidateButton = document.getElementById('liquidate-button');
+            const messageBox = document.getElementById('message-box');
+            
+            // --- 商業常數 (來自 DOM Data) ---
+            const HIRE_COST = parseInt(hireButton.dataset.cost);
+            const UPGRADE_PRICE_COST = parseInt(upgradePriceButton.dataset.cost);
+            const PRICE_INCREASE = 5;
+
+            // --- 輔助函數 ---
+            const getCurrentOfficeConfig = () => OFFICE_CONFIG[gameState.officeLevel];
+            const getNextOfficeConfig = () => OFFICE_CONFIG[gameState.officeLevel + 1];
+            const getCurrentLogisticsConfig = () => LOGISTICS_INVESTMENT_CONFIG[gameState.logisticsLevel];
+            const getNextLogisticsConfig = () => LOGISTICS_INVESTMENT_CONFIG[gameState.logisticsLevel + 1];
+            const getCurrentRoadConfig = () => ROAD_CONFIG[gameState.roadLevel];
+            const getNextRoadConfig = () => ROAD_CONFIG[gameState.roadLevel + 1];
+
+            // --- 函數 ---
+
+            /** 更新所有顯示數據 */
+            const updateDisplay = (message = '') => {
+                const currentOffice = getCurrentOfficeConfig();
+                const nextOffice = getNextOfficeConfig();
+                const currentLogistics = getCurrentLogisticsConfig();
+                const nextLogistics = getNextLogisticsConfig();
+                const currentRoad = getCurrentRoadConfig();
+                const nextRoad = getNextRoadConfig();
+                
+                // 確保狀態和顯示數據同步 (包含道路影響)
+                gameState.productionBase = currentOffice.productionBase;
+                gameState.maxEmployees = currentOffice.maxEmployees;
+                gameState.dailyLogisticsCost = currentLogistics.dailyCost;
+                gameState.townRevenueMultiplier = currentRoad.revenueBoost;
+                gameState.dailyRoadCostReduction = currentRoad.logisticsReduction;
+                
+                const effectiveLogisticsCost = Math.max(0, gameState.dailyLogisticsCost - gameState.dailyRoadCostReduction);
+
+                moneyDisplay.textContent = `$${gameState.money}`;
+                dayDisplay.textContent = `第 ${gameState.day} 天`;
+                
+                // 城鎮顯示
+                townsOwnedEl.textContent = `${gameState.townsOwned} 座`;
+                dailyTownRevenueEl.textContent = `$${gameState.dailyTownRevenue}`;
+                townRevenueMultiplierDisplayEl.textContent = `x${gameState.townRevenueMultiplier.toFixed(2)} 乘數 (基礎稅收 $${Math.floor(gameState.dailyTownRevenue * gameState.townRevenueMultiplier)})`;
+                
+                // 道路顯示
+                roadLevelEl.textContent = currentRoad.name;
+                roadLevelEl.classList.toggle('text-road', gameState.roadLevel > 0);
+                roadLevelEl.classList.toggle('text-gray-500', gameState.roadLevel === 0);
+
+                employeesCount.textContent = `${gameState.employees} 人`;
+                maxEmployeesEl.textContent = `${gameState.maxEmployees}`;
+
+                officeLevelEl.textContent = currentOffice.name;
+                sellingPriceEl.textContent = `$${gameState.sellingPrice} / 件`;
+                costPerEmployeeEl.textContent = `$${gameState.costPerEmployee} / 人`;
+                
+                // 秘書生產力加成
+                const secretaryBonusFactor = gameState.hasSecretary ? 1.10 : 1.0;
+                const effectiveProductionRate = gameState.productionBase * secretaryBonusFactor;
+                
+                const baseTotalProduction = Math.floor(gameState.employees * effectiveProductionRate);
+                productionRateEl.textContent = `${baseTotalProduction} 件 (${effectiveProductionRate.toFixed(1)} / 人)`;
+                baseProdPerPersonEl.textContent = `${gameState.productionBase}`;
+                
+                // 物流顯示 (包含道路減免)
+                logisticsCostEl.textContent = `$${effectiveLogisticsCost} / 天 (減免 $${gameState.dailyRoadCostReduction})`;
+                logisticsLevelDisplayEl.textContent = gameState.logisticsLevel;
+
+                // 秘書狀態顯示
+                secretaryStatusEl.textContent = gameState.hasSecretary ? `已聘請 (薪資 -$${gameState.secretaryDailySalary}/天)` : '未聘請';
+                secretaryStatusEl.classList.toggle('text-secretary', !gameState.hasSecretary);
+                secretaryStatusEl.classList.toggle('text-primary', gameState.hasSecretary);
+
+
+                // 股市顯示
+                const heldValue = gameState.shares * gameState.sharePrice;
+                const initialValue = gameState.shares * SHARE_UNIT_PRICE;
+                let returnRate = 0;
+                let returnColorClass = 'text-gray-700';
+
+                if (initialValue > 0) {
+                    returnRate = ((heldValue - initialValue) / initialValue) * 100;
+                    if (returnRate > 0) {
+                        returnColorClass = 'text-primary';
+                    } else if (returnRate < 0) {
+                        returnColorClass = 'text-danger';
+                    }
+                }
+                
+                sharePriceDisplay.textContent = `$${gameState.sharePrice.toFixed(2)} / 股`;
+                sharesHeldDisplay.textContent = `${gameState.shares} 股 ($${heldValue.toFixed(2)})`;
+                stockReturnDisplay.textContent = `${returnRate.toFixed(2)}%`;
+                stockReturnDisplay.className = `font-bold ${returnColorClass}`;
+
+
+                // 根據金錢數量更新顏色 
+                if (gameState.money >= 1000) {
+                    moneyDisplay.classList.add('text-primary');
+                    moneyDisplay.classList.remove('text-danger', 'text-yellow-600');
+                } else if (gameState.money > 0) {
+                    moneyDisplay.classList.add('text-yellow-600');
+                    moneyDisplay.classList.remove('text-primary', 'text-danger');
+                } else {
+                    moneyDisplay.classList.add('text-danger');
+                    moneyDisplay.classList.remove('text-primary', 'text-yellow-600');
+                }
+                
+                // 檢查按鈕是否可點擊
+                const canHire = gameState.money >= HIRE_COST && gameState.employees < gameState.maxEmployees;
+                hireButton.disabled = !canHire;
+                if (!canHire && gameState.employees >= gameState.maxEmployees) {
+                    hireButton.querySelector('span').textContent = `雇用新員工 (已達上限 ${gameState.maxEmployees} 人)`;
+                } else {
+                    hireButton.querySelector('span').textContent = `雇用新員工 (成本: $${HIRE_COST})`;
+                }
+
+                upgradePriceButton.disabled = gameState.money < UPGRADE_PRICE_COST;
+                fireButton.disabled = gameState.employees <= 0; 
+
+                // 辦公室按鈕邏輯
+                if (nextOffice) { 
+                    officeButton.textContent = nextOffice.label;
+                    officeButton.dataset.cost = nextOffice.cost;
+                    officeButton.disabled = gameState.money < nextOffice.cost;
+                } else {
+                    officeButton.textContent = `🏢 ${currentOffice.label}`; 
+                    officeButton.disabled = true;
+                }
+
+                // --- 修正後的物流按鈕邏輯 (包含火車購買) ---
+                const truckIcon = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-truck"><path d="M10 17H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10M13 14h6M13 18h6M10 21V17M13 21V17M10 17h3"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>`;
+                const trainIcon = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-train"><path d="m8 6 4-3 4 3"/><path d="m17 6-5-3-5 3"/><path d="M7 16l-3-4"/><path d="M17 16l3-4"/><path d="M21 16H3"/><path d="m19 12-3-4"/><path d="m8 8-3 4"/><rect width="16" height="12" x="4" y="6" rx="2"/></svg>`;
+                const checkIcon = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check-circle"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>`;
+
+
+                if (nextLogistics) { 
+                    logisticsButton.dataset.cost = nextLogistics.cost;
+                    logisticsButton.disabled = gameState.money < nextLogistics.cost;
+
+                    let icon = (gameState.logisticsLevel === 2) ? trainIcon : truckIcon;
+                    logisticsButton.innerHTML = `${icon} <span>${nextLogistics.label}</span>`;
+                } else {
+                    logisticsButton.disabled = true;
+                    logisticsButton.innerHTML = `${checkIcon} <span>${currentLogistics.label}</span>`;
+                }
+                // --- 修正後的物流按鈕邏輯結束 ---
+
+                // 道路按鈕邏輯
+                if (nextRoad) { 
+                    roadButton.textContent = nextRoad.label;
+                    roadButton.dataset.cost = nextRoad.cost;
+                    roadButton.disabled = gameState.money < nextRoad.cost;
+                } else {
+                    roadButton.textContent = `🛣️ ${currentRoad.label}`;
+                    roadButton.disabled = true;
+                }
+                
+                // 股市按鈕邏輯
+                investButton.disabled = gameState.money < INVESTMENT_AMOUNT;
+                liquidateButton.disabled = gameState.shares <= 0;
+                
+                // 秘書按鈕邏輯
+                if (gameState.hasSecretary) {
+                    secretaryButton.textContent = '✅ 已聘請秘書';
+                    secretaryButton.disabled = true;
+                } else {
+                    secretaryButton.textContent = `聘請私人秘書 (成本: $${gameState.secretaryCost})`;
+                    secretaryButton.disabled = gameState.money < gameState.secretaryCost;
+                }
+
+                // 城鎮競標按鈕
+                smallTownBidButton.disabled = gameState.money < SMALL_TOWN_BID_COST;
+                smallTownBidButton.querySelector('span').textContent = `競標小城鎮 (成本: $${SMALL_TOWN_BID_COST}, 成功率 60%)`;
+
+                const isMetropolisUnlocked = gameState.officeLevel >= METROPOLIS_OFFICE_LOCK;
+                metropolisBidButton.disabled = gameState.money < METROPOLIS_BID_COST || !isMetropolisUnlocked;
+                if (!isMetropolisUnlocked) {
+                    metropolisBidButton.querySelector('span').textContent = `競標大都市 (需中型辦公室 Lvl ${METROPOLIS_OFFICE_LOCK} 解鎖)`;
+                } else {
+                    metropolisBidButton.querySelector('span').textContent = `競標大都市 (成本: $${METROPOLIS_BID_COST}, 成功率 40%)`;
+                }
+
+                // 顯示訊息
+                messageBox.textContent = message;
+            };
+
+            /** 執行每日營運 (包含銷售、稅收和發薪水) */
+            const runBusinessDay = () => {
+                let message = '';
+
+                // --- 1. 每日收入 (銷售 + 稅收) ---
+                const secretaryBonusFactor = gameState.hasSecretary ? 1.10 : 1.0;
+
+                // 產量計算
+                const variance = (Math.random() * 0.2) - 0.1;
+                const effectiveBase = gameState.productionBase * (1 + variance) * secretaryBonusFactor;
+                const totalProduction = Math.floor(gameState.employees * effectiveBase); 
+                
+                // 收入計算
+                const totalRevenue = totalProduction * gameState.sellingPrice;
+                const effectiveTownRevenue = Math.floor(gameState.dailyTownRevenue * gameState.townRevenueMultiplier); // 道路乘數生效
+                const totalIncome = totalRevenue + effectiveTownRevenue;
+                
+                // 支出計算
+                const totalSalaryExpense = gameState.employees * gameState.costPerEmployee;
+                const effectiveLogisticsCost = Math.max(0, gameState.dailyLogisticsCost - gameState.dailyRoadCostReduction); // 道路減免生效
+                const secretarySalary = gameState.hasSecretary ? gameState.secretaryDailySalary : 0;
+                
+                const totalExpense = totalSalaryExpense + effectiveLogisticsCost + secretarySalary;
+                
+                // 計算淨利並更新金錢
+                const netProfit = totalIncome - totalExpense;
+                gameState.money += netProfit;
+
+                // 產生商業報告訊息
+                let profitStatus = '';
+                if (netProfit > 0) {
+                    profitStatus = '💰 盈利';
+                } else if (netProfit < 0) {
+                    profitStatus = '🚨 虧損';
+                } else {
+                    profitStatus = '⚖️ 平衡';
+                }
+                
+                // 構建支出報告
+                let expenseDetails = '';
+                if (totalSalaryExpense > 0) expenseDetails += `薪資 -$${totalSalaryExpense}`;
+                if (effectiveLogisticsCost > 0) expenseDetails += (expenseDetails ? ', ' : '') + `物流 -$${effectiveLogisticsCost}`;
+                if (secretarySalary > 0) expenseDetails += (expenseDetails ? ', ' : '') + `秘書 -$${secretarySalary}`;
+
+                // 構建收入報告
+                let incomeDetails = `營收 +$${totalRevenue}`;
+                if (effectiveTownRevenue > 0) incomeDetails += `, 稅收 +$${effectiveTownRevenue} (道路效益)`;
+                
+                message = `${profitStatus}！第 ${gameState.day} 天: 產量 ${totalProduction} 件. 收入 (${incomeDetails}), 支出 -$${totalExpense} (${expenseDetails}). 淨利: ${netProfit > 0 ? '+' : ''}$${netProfit}. `;
+                
+                // --- 2. 股市波動 ---
+                let stockMessage = '';
+                if (gameState.shares > 0) {
+                    const fluctuation = (Math.random() * 2 * MAX_FLUCTUATION) - MAX_FLUCTUATION;
+                    const priceChange = gameState.sharePrice * fluctuation;
+
+                    gameState.sharePrice = Math.max(10, gameState.sharePrice * (1 + fluctuation));
+
+                    if (priceChange > 0) {
+                        stockMessage = `股市大漲 +$${priceChange.toFixed(2)}！`;
+                    } else if (priceChange < 0) {
+                        stockMessage = `股市下跌 -$${Math.abs(priceChange).toFixed(2)}！`;
+                    } else {
+                        stockMessage = `股市持平。`;
+                    }
+                }
+                message += stockMessage;
+
+
+                // --- 3. 市場和薪資變動 ---
+                // 市場價格衰退
+                if (gameState.sellingPrice > BASE_SELLING_PRICE) {
+                    gameState.sellingPrice = Math.max(BASE_SELLING_PRICE, gameState.sellingPrice - PRICE_DECAY);
+                    message += ` 市場競爭激烈，產品價格衰退 $${PRICE_DECAY}。`;
+                }
+                
+                // 通貨膨脹導致薪資上漲
+                const actualWageInterval = gameState.hasSecretary ? WAGE_INCREASE_INTERVAL * 2 : WAGE_INCREASE_INTERVAL;
+                if (gameState.day % actualWageInterval === 0) {
+                    gameState.costPerEmployee += WAGE_INCREASE_AMOUNT;
+                    message += ` 📢 由於通貨膨脹，單日薪資增加 $${WAGE_INCREASE_AMOUNT}。${gameState.hasSecretary ? '秘書成功減緩了通膨的影響。' : ''}`;
+                }
+
+                // 4. 更新天數
+                gameState.day++;
+
+                // 5. 檢查破產
+                if (gameState.money < 0) {
+                    message += ` 資金耗盡，您破產了！遊戲結束。`;
+                    // 禁用所有按鈕
+                    [runDayButton, hireButton, upgradePriceButton, fireButton, officeButton, logisticsButton, investButton, liquidateButton, secretaryButton, smallTownBidButton, metropolisBidButton, roadButton].forEach(btn => btn.disabled = true);
+                }
+                
+                updateDisplay(message);
+            };
+            
+            /** 處理道路基礎設施升級 */
+            const handleRoadUpgrade = () => {
+                const nextRoad = getNextRoadConfig();
+                
+                if (!nextRoad) {
+                    updateDisplay('您已經擁有最高等級的道路網路了！');
+                    return;
+                }
+                
+                const cost = nextRoad.cost;
+
+                if (gameState.money >= cost) {
+                    gameState.money -= cost;
+                    gameState.roadLevel += 1;
+                    const newRoad = getCurrentRoadConfig();
+                    
+                    updateDisplay(`🛣️ 成功投資 ${newRoad.name}！城鎮稅收乘數提升至 x${newRoad.revenueBoost.toFixed(2)}，每日物流成本減少 $${newRoad.logisticsReduction}。`);
+                } else {
+                    updateDisplay(`資金不足，無法投資 ${nextRoad.name} (需要 $${cost})！`);
+                }
+            };
+            
+            /** 處理小城鎮競標 */
+            const handleSmallTownBid = () => {
+                if (gameState.money < SMALL_TOWN_BID_COST) {
+                    updateDisplay(`資金不足，無法競標小城鎮 (需要 $${SMALL_TOWN_BID_COST})！`);
+                    return;
+                }
+
+                gameState.money -= SMALL_TOWN_BID_COST;
+                
+                if (Math.random() < SMALL_TOWN_SUCCESS_CHANCE) {
+                    gameState.townsOwned += 1;
+                    gameState.dailyTownRevenue += SMALL_TOWN_INCOME_PER_SUCCESS;
+                    gameState.money += SMALL_TOWN_SUCCESS_PROFIT;
+                    updateDisplay(`🎉 恭喜！您以 $${SMALL_TOWN_BID_COST} 成功競標一座小城鎮！立即獲得資產利潤 $${SMALL_TOWN_SUCCESS_PROFIT}，每日稅收增加 $${SMALL_TOWN_INCOME_PER_SUCCESS}。`);
+                } else {
+                    updateDisplay(`😭 競標小城鎮失敗！失去了 $${SMALL_TOWN_BID_COST} 的競標成本。下次再試試吧！`);
+                }
+            };
+            
+            /** 處理大都市競標 */
+            const handleMetropolisBid = () => {
+                if (gameState.officeLevel < METROPOLIS_OFFICE_LOCK) {
+                    updateDisplay(`您需要先擁有中型辦公室 (Lvl ${METROPOLIS_OFFICE_LOCK}) 才能競標大都市！`);
+                    return;
+                }
+                if (gameState.money < METROPOLIS_BID_COST) {
+                    updateDisplay(`資金不足，無法競標大都市 (需要 $${METROPOLIS_BID_COST})！`);
+                    return;
+                }
+
+                gameState.money -= METROPOLIS_BID_COST;
+                
+                if (Math.random() < METROPOLIS_SUCCESS_CHANCE) {
+                    gameState.townsOwned += 1;
+                    gameState.dailyTownRevenue += METROPOLIS_INCOME_PER_SUCCESS;
+                    gameState.money += METROPOLIS_SUCCESS_PROFIT;
+                    updateDisplay(`🌟 成功收購大都市！獲得 $${METROPOLIS_SUCCESS_PROFIT} 收益，每日稅收大增 $${METROPOLIS_INCOME_PER_SUCCESS}！您的商業帝國正在擴張！`);
+                } else {
+                    updateDisplay(`💣 大都市競標失敗！失去了高昂的 $${METROPOLIS_BID_COST} 競標成本。這是高風險的投資！`);
+                }
+            };
+
+
+            /** 處理辦公室升級 */
+            const handleOfficeUpgrade = () => {
+                const nextOffice = getNextOfficeConfig();
+                
+                if (!nextOffice) {
+                    updateDisplay('您已經擁有最高等級的企業大樓了！');
+                    return;
+                }
+                
+                const cost = nextOffice.cost;
+
+                if (gameState.money >= cost) {
+                    gameState.money -= cost;
+                    gameState.officeLevel += 1;
+                    const newOffice = getCurrentOfficeConfig();
+                    
+                    updateDisplay(`🏢 恭喜！您購買了 ${newOffice.name}。每日基礎生產力提升至 ${newOffice.productionBase}/人，最大員工數提升至 ${newOffice.maxEmployees} 人。`);
+                } else {
+                    updateDisplay(`資金不足，無法購買 ${nextOffice.name} (需要 $${cost})！`);
+                }
+            };
+
+            /** 處理物流網路投資 (包含火車購買) */
+            const handleLogisticsInvestment = () => {
+                const nextLogistics = getNextLogisticsConfig();
+
+                if (!nextLogistics) {
+                    updateDisplay('您已經擁有最高等級的物流網路 (貨運火車/鐵路) 了！');
+                    return;
+                }
+
+                const cost = nextLogistics.cost;
+
+                if (gameState.money >= cost) {
+                    gameState.money -= cost;
+                    gameState.logisticsLevel += 1;
+                    const newLogistics = getCurrentLogisticsConfig();
+                    
+                    if (gameState.logisticsLevel === 3) {
+                         updateDisplay(`🚂 恭喜！您成功購入並營運 ${newLogistics.name}！每日物流成本降至 $${newLogistics.dailyCost} (零成本物流)。這是您商業帝國的里程碑！`);
+                    } else {
+                         updateDisplay(`🚚 恭喜！您投資了 ${newLogistics.name}。每日物流成本降至 $${newLogistics.dailyCost}。`);
+                    }
+                   
+                } else {
+                    updateDisplay(`資金不足，無法投資 ${nextLogistics.name} (需要 $${cost})！`);
+                }
+            };
+            
+            /** 處理股市投資 */
+            const handleStockInvest = () => {
+                if (gameState.money >= INVESTMENT_AMOUNT) {
+                    gameState.money -= INVESTMENT_AMOUNT;
+                    gameState.shares += 1;
+                    updateDisplay(`📈 成功買入 1 股股票 (成本 $${INVESTMENT_AMOUNT})！`);
+                } else {
+                    updateDisplay(`資金不足，無法買入股票 (需要 $${INVESTMENT_AMOUNT})！`);
+                }
+            };
+            
+            /** 處理股市清算 */
+            const handleStockLiquidate = () => {
+                if (gameState.shares > 0) {
+                    const heldValue = gameState.shares * gameState.sharePrice;
+                    const initialValue = gameState.shares * SHARE_UNIT_PRICE;
+                    const profit = heldValue - initialValue;
+
+                    gameState.money += heldValue;
+                    gameState.shares = 0;
+                    
+                    let messageText = `🏦 成功清算所有 ${gameState.shares} 股持股，總計回收 $${heldValue.toFixed(2)}。`;
+                    if (profit > 0) {
+                        messageText += ` 恭喜，盈利 $${profit.toFixed(2)}！`;
+                    } else if (profit < 0) {
+                        messageText += ` 虧損 $${Math.abs(profit).toFixed(2)}。`;
+                    } else {
+                         messageText += ` 剛好收支平衡。`;
+                    }
+                    
+                    updateDisplay(messageText);
+                } else {
+                    updateDisplay('您目前沒有任何持股可以清算。');
+                }
+            };
+
+            /** 處理聘請秘書 */
+            const handleSecretaryHire = () => {
+                if (gameState.hasSecretary) return;
+
+                const cost = gameState.secretaryCost;
+
+                if (gameState.money >= cost) {
+                    gameState.money -= cost;
+                    gameState.hasSecretary = true;
+                    updateDisplay(`👩‍💼 成功聘請私人秘書！支付簽約金 $${cost}。秘書將提升您的生產效率並減緩通膨。`);
+                } else {
+                    updateDisplay(`資金不足，無法聘請秘書 (需要 $${cost})！`);
+                }
+            };
+
+
+            /** 處理雇用員工 */
+            hireButton.addEventListener('click', () => {
+                if (gameState.employees >= gameState.maxEmployees) {
+                    updateDisplay(`員工數量已達上限 (${gameState.maxEmployees} 人)，請先升級辦公室！`);
+                    return;
+                }
+                
+                if (gameState.money >= HIRE_COST) {
+                    gameState.money -= HIRE_COST;
+                    gameState.employees += 1;
+                    updateDisplay(`🎉 成功雇用 1 名員工！立即成本 $${HIRE_COST}。`);
+                } else {
+                    updateDisplay('資金不足，無法雇用員工！');
+                }
+            });
+            
+            /** 處理裁員 */
+            fireButton.addEventListener('click', () => {
+                if (gameState.employees > 0) {
+                    gameState.employees -= 1;
+                    updateDisplay(`😥 裁減 1 名員工，每日薪資支出減少 $${gameState.costPerEmployee}。`);
+                } else {
+                    updateDisplay('目前沒有員工可以裁員。');
+                }
+            });
+
+            /** 處理升級價格 (市場調查) */
+            upgradePriceButton.addEventListener('click', () => {
+                if (gameState.money >= UPGRADE_PRICE_COST) {
+                    gameState.money -= UPGRADE_PRICE_COST;
+                    gameState.sellingPrice += PRICE_INCREASE;
+                    updateDisplay(`📈 成功進行市場調查！產品售價提升 $${PRICE_INCREASE}。成本 $${UPGRADE_PRICE_COST}。`);
+                } else {
+                    updateDisplay('資金不足，無法進行市場調查！');
+                }
+            });
+            
+            /** 執行每日營運按鈕 */
+            runDayButton.addEventListener('click', runBusinessDay);
+            
+            /** 辦公室升級按鈕 */
+            officeButton.addEventListener('click', handleOfficeUpgrade);
+
+            /** 物流網路投資按鈕 (包含火車購買) */
+            logisticsButton.addEventListener('click', handleLogisticsInvestment);
+            
+            /** 道路基礎設施投資按鈕 */
+            roadButton.addEventListener('click', handleRoadUpgrade);
+
+            /** 股市投資按鈕 */
+            investButton.addEventListener('click', handleStockInvest);
+            
+            /** 股市清算按鈕 */
+            liquidateButton.addEventListener('click', handleStockLiquidate);
+
+            /** 聘請秘書按鈕 */
+            secretaryButton.addEventListener('click', handleSecretaryHire);
+            
+            /** 城鎮競標按鈕 (小城鎮) */
+            smallTownBidButton.addEventListener('click', handleSmallTownBid);
+            
+            /** 城鎮競標按鈕 (大都市) */
+            metropolisBidButton.addEventListener('click', handleMetropolisBid);
+
+
+            // 應用程式啟動時，初始化顯示
+            updateDisplay('開始您的商業大亨模擬遊戲吧！');
+        });
+    </script>
+
+</body>
+</html>
